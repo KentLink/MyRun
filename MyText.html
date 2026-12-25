@@ -1,1 +1,651 @@
-<div></div>
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f6f1">
+  <title>訓練路徑・今天的跑步計畫</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #1c2924;
+      --muted: #78827b;
+      --line: #e8ebe5;
+      --paper: #fff;
+      --canvas: #fafbf8;
+      --green: #2f7255;
+      --green-dark: #23583f;
+      --lime: #d7ed9f;
+      --shadow: 0 18px 50px rgba(37, 54, 43, .07);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      background: #f5f6f1;
+      color: var(--ink);
+      font-family: Inter, "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    button { font: inherit; }
+
+    .page {
+      width: min(1320px, calc(100% - 64px));
+      margin: 0 auto;
+      padding: 34px 0 56px;
+    }
+
+    .topbar, .brand, .profile, .heading, .heading-meta, .section-heading,
+    .legend, .legend-item, .detail-heading, .detail-meta, .detail-footer,
+    .completion-row, .node-topline, .node-name, .node-time {
+      display: flex;
+      align-items: center;
+    }
+
+    .topbar { justify-content: space-between; margin-bottom: 52px; }
+    .brand { gap: 11px; font-size: 15px; font-weight: 750; letter-spacing: -.3px; }
+    .brand-mark {
+      display: grid;
+      width: 35px;
+      height: 35px;
+      place-items: center;
+      border-radius: 12px;
+      background: var(--green);
+      color: #fff;
+    }
+    .brand-mark svg { width: 19px; height: 19px; }
+    .brand-note { color: #9aa39c; font-size: 12px; font-weight: 500; }
+    .profile { gap: 10px; color: #58645c; font-size: 13px; font-weight: 600; }
+    .avatar {
+      display: grid;
+      width: 34px;
+      height: 34px;
+      place-items: center;
+      border-radius: 50%;
+      background: #e4e9dc;
+      color: var(--green-dark);
+      font-size: 12px;
+      font-weight: 750;
+    }
+
+    .eyebrow {
+      margin: 0 0 12px;
+      color: var(--green);
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 1.65px;
+      text-transform: uppercase;
+    }
+    .heading { justify-content: space-between; align-items: flex-end; margin-bottom: 26px; }
+    h1 { margin: 0; font-size: clamp(29px, 4vw, 40px); letter-spacing: -1.6px; line-height: 1.15; }
+    .subtitle { margin: 10px 0 0; color: var(--muted); font-size: 14px; }
+    .heading-meta { gap: 9px; color: #647168; font-size: 12px; }
+    .today-pill {
+      padding: 8px 12px;
+      border: 1px solid #e5e9e1;
+      border-radius: 999px;
+      background: rgba(255,255,255,.72);
+      color: #526056;
+      font-weight: 650;
+    }
+
+    .summary {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 1px;
+      overflow: hidden;
+      margin-bottom: 24px;
+      border: 1px solid var(--line);
+      border-radius: 15px;
+      background: var(--line);
+      box-shadow: 0 4px 14px rgba(37, 54, 43, .025);
+    }
+    .summary-item { min-height: 82px; padding: 17px 22px; background: var(--paper); }
+    .summary-label { display: block; margin-bottom: 7px; color: var(--muted); font-size: 11px; font-weight: 600; }
+    .summary-value { font-size: 17px; font-weight: 750; letter-spacing: -.35px; }
+    .summary-value small { margin-left: 4px; color: #8a948c; font-size: 11px; font-weight: 550; }
+
+    .workspace {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 18px;
+      align-items: stretch;
+    }
+    .flow-card, .detail-card {
+      overflow: hidden;
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      background: var(--paper);
+      box-shadow: var(--shadow);
+    }
+    .flow-card { min-width: 0; }
+    .section-heading {
+      min-height: 64px;
+      justify-content: space-between;
+      padding: 0 20px;
+      border-bottom: 1px solid #eff1ed;
+    }
+    .section-heading h2 { margin: 0; font-size: 13px; font-weight: 750; }
+    .section-heading > span { color: #8b948e; font-size: 11px; }
+    .diagram-scroll { overflow-x: auto; overscroll-behavior-x: contain; }
+    .diagram {
+      position: relative;
+      width: 100%;
+      min-width: 900px;
+      height: 450px;
+      background-color: var(--canvas);
+      background-image: radial-gradient(#e4e9e2 .8px, transparent .8px);
+      background-position: 10px 10px;
+      background-size: 20px 20px;
+    }
+    .connectors { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+    .connector {
+      fill: none;
+      stroke: #b7c5b9;
+      stroke-width: 1.8;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      vector-effect: non-scaling-stroke;
+    }
+    .connector-label {
+      fill: #78877b;
+      font-size: 10px;
+      font-family: inherit;
+      font-weight: 650;
+    }
+    .node {
+      position: absolute;
+      display: block;
+      width: 11%;
+      min-height: 82px;
+      padding: 11px 12px 10px;
+      border: 1px solid #e3e8e1;
+      border-radius: 12px;
+      background: #fff;
+      color: var(--ink);
+      text-align: left;
+      cursor: pointer;
+      box-shadow: 0 3px 9px rgba(36, 57, 41, .035);
+      transition: border-color .16s ease, box-shadow .16s ease, transform .16s ease, background .16s ease;
+    }
+    .node:hover, .node.is-preview {
+      z-index: 2;
+      transform: translateY(-2px);
+      border-color: #9bb9a1;
+      box-shadow: 0 8px 20px rgba(44, 87, 58, .12);
+    }
+    .node.is-selected { border-color: var(--green); box-shadow: 0 0 0 2px rgba(47, 114, 85, .11), 0 6px 16px rgba(44, 87, 58, .08); }
+    .node.is-done { border-color: #d4e5d4; background: #fbfefb; }
+    .node:focus-visible, .complete-button:focus-visible { outline: 3px solid #9cc9aa; outline-offset: 3px; }
+    .node-topline { justify-content: space-between; margin-bottom: 9px; }
+    .node-kind { color: #829087; font-size: 9px; font-weight: 700; letter-spacing: .45px; }
+    .node-status { color: #95a096; font-size: 9px; font-weight: 650; }
+    .node.is-done .node-status { color: var(--green); }
+    .node-name { gap: 7px; font-size: 12px; font-weight: 750; letter-spacing: -.15px; }
+    .node-icon {
+      display: grid;
+      flex: 0 0 22px;
+      width: 22px;
+      height: 22px;
+      place-items: center;
+      border-radius: 7px;
+      background: #edf4ec;
+      color: var(--green);
+    }
+    .node-icon svg { width: 13px; height: 13px; }
+    .node-time { gap: 4px; margin: 7px 0 0 29px; color: #8a948d; font-size: 9px; }
+    .node-time svg { width: 10px; height: 10px; }
+    .node.start, .node.finish { border-color: #cbdcca; background: #f5faf3; }
+    .node.decision { border-color: #e5dfc5; background: #fffdf6; }
+    .node.decision .node-icon { background: #f6f0d9; color: #9a7a29; }
+    .node[data-node="start"] { left: 1.6667%; top: 200px; }
+    .node[data-node="warmup"] { left: 15.8333%; top: 200px; }
+    .node[data-node="check"] { left: 30%; top: 200px; }
+    .node[data-node="interval"] { left: 44.1667%; top: 75px; }
+    .node[data-node="easy"] { left: 44.1667%; top: 320px; }
+    .node[data-node="cooldown"] { left: 58.3333%; top: 200px; }
+    .node[data-node="hydrate"] { left: 72.5%; top: 200px; }
+    .node[data-node="log"] { left: 86.6667%; top: 200px; }
+    .node-tooltip {
+      position: absolute;
+      z-index: 4;
+      width: min(260px, calc(100% - 24px));
+      padding: 14px;
+      border: 1px solid #dfe7dd;
+      border-radius: 12px;
+      background: rgba(255, 255, 255, .98);
+      box-shadow: 0 12px 30px rgba(34, 55, 39, .16);
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(3px);
+      transition: opacity .14s ease, transform .14s ease, visibility .14s ease;
+      visibility: hidden;
+    }
+    .node-tooltip.is-visible { opacity: 1; transform: translateY(0); visibility: visible; }
+    .tooltip-label { margin: 0 0 6px; color: var(--green); font-size: 9px; font-weight: 800; letter-spacing: 1px; }
+    .node-tooltip h3 { margin: 0 0 6px; font-size: 14px; }
+    .node-tooltip p:not(.tooltip-label) { margin: 0; color: #647168; font-size: 11px; line-height: 1.6; }
+    .tooltip-meta { margin-top: 9px; color: #526056; font-size: 10px; font-weight: 700; }
+
+    .legend { gap: 18px; min-height: 47px; padding: 0 20px; color: #78827b; font-size: 10px; }
+    .legend-item { gap: 7px; }
+    .legend-dot { width: 7px; height: 7px; border-radius: 50%; background: #a7b3a8; }
+    .legend-dot.complete { background: var(--green); }
+    .legend-diamond { width: 8px; height: 8px; transform: rotate(45deg); border: 1px solid #c9b979; background: #fffaf0; }
+
+    .detail-card { display: flex; flex-direction: column; min-height: 561px; padding: 21px 20px 18px; }
+    .detail-heading { justify-content: space-between; gap: 8px; }
+    .detail-heading .eyebrow { margin: 0; font-size: 10px; }
+    .step-count { color: #89938b; font-size: 10px; font-weight: 650; }
+    .detail-card h2 { margin: 20px 0 8px; font-size: 21px; letter-spacing: -.55px; }
+    .detail-description { min-height: 58px; margin: 0; color: #68746b; font-size: 12px; line-height: 1.8; }
+    .detail-meta { gap: 7px; flex-wrap: wrap; margin-top: 15px; }
+    .meta-chip { padding: 6px 9px; border-radius: 999px; background: #f2f5ef; color: #58665b; font-size: 10px; font-weight: 650; }
+    .detail-divider { height: 1px; margin: 20px 0 17px; background: #edf0eb; }
+    .detail-card h3 { margin: 0 0 12px; font-size: 11px; font-weight: 750; }
+    .checklist { display: grid; gap: 11px; margin: 0; padding: 0; list-style: none; }
+    .checklist li { position: relative; padding-left: 18px; color: #69756c; font-size: 11px; line-height: 1.65; }
+    .checklist li::before {
+      position: absolute;
+      top: 5px;
+      left: 0;
+      width: 9px;
+      height: 9px;
+      border: 1px solid #b9cbb9;
+      border-radius: 50%;
+      content: "";
+    }
+    .coach-note { margin-top: 20px; padding: 12px; border-radius: 10px; background: #f6f8f3; }
+    .coach-note strong { display: block; margin-bottom: 5px; color: var(--green-dark); font-size: 10px; }
+    .coach-note p { margin: 0; color: #6d786f; font-size: 10px; line-height: 1.65; }
+    .detail-footer { gap: 10px; margin-top: auto; padding-top: 20px; }
+    .complete-button {
+      flex: 1;
+      min-height: 41px;
+      border: 0;
+      border-radius: 9px;
+      background: var(--green);
+      color: white;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background .15s ease;
+    }
+    .complete-button:hover { background: var(--green-dark); }
+    .complete-button.is-done { background: #edf5ec; color: var(--green-dark); }
+    .complete-button.is-done:hover { background: #e3efe2; }
+
+    .completion-row { justify-content: space-between; margin-top: 20px; color: #79847c; font-size: 10px; }
+    .progress-track { height: 4px; overflow: hidden; margin-top: 8px; border-radius: 99px; background: #edf0eb; }
+    .progress-fill { width: 12.5%; height: 100%; border-radius: inherit; background: var(--green); transition: width .2s ease; }
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      clip-path: inset(50%);
+    }
+
+    @media (max-width: 900px) {
+      .page { width: min(100% - 40px, 720px); padding-top: 24px; }
+      .topbar { margin-bottom: 38px; }
+      .workspace { grid-template-columns: 1fr; }
+      .detail-card { min-height: 0; }
+      .detail-description { min-height: 0; }
+      .coach-note { margin-top: 15px; }
+      .detail-footer { margin-top: 18px; }
+    }
+    @media (max-width: 1100px) {
+      .node { padding: 9px 8px; }
+      .node-name { gap: 5px; font-size: 11px; }
+      .node-icon { flex-basis: 20px; width: 20px; height: 20px; }
+      .node-time { margin-left: 25px; }
+    }
+    @media (max-width: 560px) {
+      .page { width: calc(100% - 28px); padding-top: 18px; }
+      .topbar { margin-bottom: 32px; }
+      .brand-note, .profile-name { display: none; }
+      .heading { display: block; }
+      .heading-meta { margin-top: 15px; }
+      .summary-item { min-height: 76px; padding: 14px 11px; }
+      .summary-value { font-size: 15px; }
+      .summary-label { font-size: 10px; }
+      .section-heading { padding: 0 15px; }
+      .legend { gap: 13px; padding: 0 15px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none"><path d="M4 15.5c2.4-1.6 3.8-4.1 4.4-7.5 2.4 2.5 4.1 4.9 4.3 7.3 1.5-2.2 3.6-3.8 7.3-4.8-.5 5.2-3.2 8-7.7 8-3.3 0-5.8-1-8.3-3Z" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </span>
+        <span>stride<span class="brand-note"> / 個人訓練</span></span>
+      </div>
+      <div class="profile">
+        <span class="profile-name">早安，Alex</span>
+        <span class="avatar" aria-label="Alex 的個人頭像">A</span>
+      </div>
+    </header>
+
+    <section aria-labelledby="page-title">
+      <div class="heading">
+        <div>
+          <p class="eyebrow">MY TRAINING PLAN</p>
+          <h1 id="page-title">今天的跑步計畫</h1>
+          <p class="subtitle">跟著自己的節奏，一步一步完成訓練。</p>
+        </div>
+        <div class="heading-meta">
+          <span class="today-pill">週三・輕快間歇</span>
+        </div>
+      </div>
+
+      <div class="summary" aria-label="今日訓練摘要">
+        <div class="summary-item"><span class="summary-label">預計時間</span><span class="summary-value">43 <small>分鐘</small></span></div>
+        <div class="summary-item"><span class="summary-label">訓練內容</span><span class="summary-value">暖身 + 間歇 <small>共 8 步驟</small></span></div>
+        <div class="summary-item"><span class="summary-label">訓練目標</span><span class="summary-value">建立跑步節奏 <small>輕至中強度</small></span></div>
+      </div>
+    </section>
+
+    <section class="workspace" aria-label="訓練流程與步驟明細">
+      <section class="flow-card" aria-labelledby="flow-title">
+        <div class="section-heading">
+          <h2 id="flow-title">訓練流程</h2>
+          <span>選取節點，查看步驟明細</span>
+        </div>
+        <div class="diagram-scroll" tabindex="0" aria-label="可左右捲動的訓練流程圖">
+          <div class="diagram" id="diagram">
+            <svg class="connectors" viewBox="0 0 1200 450" preserveAspectRatio="none" aria-hidden="true">
+              <defs>
+                <marker id="arrow" markerWidth="7" markerHeight="7" refX="5.5" refY="3.5" orient="auto">
+                  <path d="M0 0 7 3.5 0 7" fill="none" stroke="#a9b9ac" stroke-width="1.2"/>
+                </marker>
+              </defs>
+              <path class="connector" d="M152 241 H190" marker-end="url(#arrow)"/>
+              <path class="connector" d="M322 241 H360" marker-end="url(#arrow)"/>
+              <path class="connector" d="M492 241 H510 V116 H530" marker-end="url(#arrow)"/>
+              <path class="connector" d="M492 241 H510 V361 H530" marker-end="url(#arrow)"/>
+              <path class="connector" d="M662 116 H682 V241 H700" marker-end="url(#arrow)"/>
+              <path class="connector" d="M662 361 H682 V241 H700" marker-end="url(#arrow)"/>
+              <path class="connector" d="M832 241 H870" marker-end="url(#arrow)"/>
+              <path class="connector" d="M1002 241 H1040" marker-end="url(#arrow)"/>
+              <text class="connector-label" x="505" y="65">狀態良好</text>
+              <text class="connector-label" x="505" y="416">需要放鬆</text>
+            </svg>
+
+            <button class="node start" type="button" data-node="start" aria-label="開始：查看今日狀態">
+              <span class="node-topline"><span class="node-kind">START</span><span class="node-status"></span></span>
+              <span class="node-name"><span class="node-icon" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none"><path d="M3 8h9m-3.5-3.5L12 8l-3.5 3.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></span>今日狀態</span>
+              <span class="node-time">開始前確認</span>
+            </button>
+            <button class="node" type="button" data-node="warmup" aria-label="熱身與活動度，8 分鐘">
+              <span class="node-topline"><span class="node-kind">PREPARE</span><span class="node-status"></span></span>
+              <span class="node-name"><span class="node-icon" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none"><path d="M8 2.5v3m0 5v3m5.5-5.5h-3m-5 0h-3M4.1 4.1l2.1 2.1m3.6 3.6 2.1 2.1m0-7.8-2.1 2.1m-3.6 3.6-2.1 2.1" stroke="currentColor" stroke-width="1.35" stroke-linecap="round"/></svg></span>動態暖身</span>
+              <span class="node-time"><svg viewBox="0 0 12 12" fill="none" aria-hidden="true"><circle cx="6" cy="6" r="4.25" stroke="currentColor"/><path d="M6 3.5V6l1.7 1" stroke="currentColor" stroke-linecap="round"/></svg>8 分鐘</span>
+            </button>
+            <button class="node decision" type="button" data-node="check" aria-label="狀態檢查：選擇今天的訓練路線">
+              <span class="node-topline"><span class="node-kind">CHECK-IN</span><span class="node-status"></span></span>
+              <span class="node-name"><span class="node-icon" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none"><path d="m8 2 6 6-6 6-6-6 6-6Z" stroke="currentColor" stroke-width="1.3"/><path d="M8 5.5v3m0 2h.01" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg></span>狀態檢查</span>
+              <span class="node-time">依身體感受選擇</span>
+            </button>
+            <button class="node" type="button" data-node="interval" aria-label="輕快間歇，20 分鐘；狀態良好時">
+              <span class="node-topline"><span class="node-kind">MAIN · A</span><span class="node-status"></span></span>
+              <span class="node-name"><span class="node-icon" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none"><path d="M2.5 10.5 6 7l2.2 2.2 5.3-5.3M9.8 3.9h3.7v3.7" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"/></svg></span>輕快間歇</span>
+              <span class="node-time"><svg viewBox="0 0 12 12" fill="none" aria-hidden="true"><circle cx="6" cy="6" r="4.25" stroke="currentColor"/><path d="M6 3.5V6l1.7 1" stroke="currentColor" stroke-linecap="round"/></svg>20 分鐘</span>
+            </button>
+            <button class="node" type="button" data-node="easy" aria-label="輕鬆慢跑，20 分鐘；需要放鬆時">
+              <span class="node-topline"><span class="node-kind">MAIN · B</span><span class="node-status"></span></span>
+              <span class="node-name"><span class="node-icon" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none"><path d="M2 10.5c2-2 3.6-2 5.4 0s3.2 2 6.6-1.3M2 6.5c2-2 3.6-2 5.4 0 .7.7 1.3 1 2 1.1" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg></span>輕鬆慢跑</span>
+              <span class="node-time"><svg viewBox="0 0 12 12" fill="none" aria-hidden="true"><circle cx="6" cy="6" r="4.25" stroke="currentColor"/><path d="M6 3.5V6l1.7 1" stroke="currentColor" stroke-linecap="round"/></svg>20 分鐘</span>
+            </button>
+            <button class="node" type="button" data-node="cooldown" aria-label="緩和跑與伸展，5 分鐘">
+              <span class="node-topline"><span class="node-kind">RECOVER</span><span class="node-status"></span></span>
+              <span class="node-name"><span class="node-icon" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none"><path d="M8 2.5v4m0 3.5v3.5M4.5 4.1l2.1 2.1m2.8 3.6 2.1 2.1m0-7.8-2.1 2.1m-2.8 3.6-2.1 2.1" stroke="currentColor" stroke-width="1.35" stroke-linecap="round"/></svg></span>緩和伸展</span>
+              <span class="node-time"><svg viewBox="0 0 12 12" fill="none" aria-hidden="true"><circle cx="6" cy="6" r="4.25" stroke="currentColor"/><path d="M6 3.5V6l1.7 1" stroke="currentColor" stroke-linecap="round"/></svg>5 分鐘</span>
+            </button>
+            <button class="node" type="button" data-node="hydrate" aria-label="補水與恢復，5 分鐘">
+              <span class="node-topline"><span class="node-kind">RESTORE</span><span class="node-status"></span></span>
+              <span class="node-name"><span class="node-icon" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none"><path d="M8 2.3S4.2 6.6 4.2 9.5a3.8 3.8 0 0 0 7.6 0C11.8 6.6 8 2.3 8 2.3Z" stroke="currentColor" stroke-width="1.35"/><path d="M6.3 9.8c.2.9.7 1.4 1.6 1.6" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg></span>補水恢復</span>
+              <span class="node-time"><svg viewBox="0 0 12 12" fill="none" aria-hidden="true"><circle cx="6" cy="6" r="4.25" stroke="currentColor"/><path d="M6 3.5V6l1.7 1" stroke="currentColor" stroke-linecap="round"/></svg>5 分鐘</span>
+            </button>
+            <button class="node finish" type="button" data-node="log" aria-label="完成訓練並記錄，4 分鐘">
+              <span class="node-topline"><span class="node-kind">FINISH</span><span class="node-status"></span></span>
+              <span class="node-name"><span class="node-icon" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none"><path d="m3.5 8.3 2.8 2.8 6.3-6.3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span>完成記錄</span>
+              <span class="node-time"><svg viewBox="0 0 12 12" fill="none" aria-hidden="true"><circle cx="6" cy="6" r="4.25" stroke="currentColor"/><path d="M6 3.5V6l1.7 1" stroke="currentColor" stroke-linecap="round"/></svg>4 分鐘</span>
+            </button>
+            <div class="node-tooltip" id="node-tooltip" role="tooltip" aria-hidden="true">
+              <p class="tooltip-label">STEP PREVIEW</p>
+              <h3 id="tooltip-title"></h3>
+              <p id="tooltip-description"></p>
+              <div class="tooltip-meta" id="tooltip-meta"></div>
+            </div>
+          </div>
+        </div>
+        <div class="legend" aria-label="流程圖圖例">
+          <span class="legend-item"><span class="legend-dot complete"></span>已完成</span>
+          <span class="legend-item"><span class="legend-dot"></span>待進行</span>
+          <span class="legend-item"><span class="legend-diamond"></span>狀態分支</span>
+        </div>
+      </section>
+
+      <aside class="detail-card" aria-labelledby="detail-title" aria-live="polite">
+        <div class="detail-heading">
+          <p class="eyebrow">STEP DETAILS</p>
+          <span class="step-count" id="step-count">02 / 08</span>
+        </div>
+        <h2 id="detail-title">動態暖身</h2>
+        <p class="detail-description" id="detail-description"></p>
+        <div class="detail-meta" id="detail-meta"></div>
+        <div class="detail-divider"></div>
+        <h3>這個步驟要做什麼</h3>
+        <ul class="checklist" id="detail-list"></ul>
+        <div class="coach-note">
+          <strong>教練小提醒</strong>
+          <p id="detail-note"></p>
+        </div>
+        <div class="detail-footer">
+          <button class="complete-button" id="complete-button" type="button">標記此步驟完成</button>
+        </div>
+        <div class="completion-row"><span>今日訓練進度</span><span id="progress-label">1 / 8 完成</span></div>
+        <div class="progress-track" role="progressbar" aria-label="今日訓練進度" aria-valuemin="0" aria-valuemax="8" aria-valuenow="1">
+          <div class="progress-fill" id="progress-fill"></div>
+        </div>
+      </aside>
+    </section>
+  </main>
+
+  <script>
+    (() => {
+      const steps = {
+        start: {
+          title: "今日狀態", duration: "開始前", intensity: "自我檢查",
+          description: "先花一點時間感受身體狀態，再決定今天適合的訓練節奏。",
+          items: ["確認精神與睡眠狀況", "留意是否有疼痛或不適", "準備水壺與合適的跑鞋"],
+          note: "若有明顯疼痛或不舒服，今天可以休息，或改做輕鬆散步。"
+        },
+        warmup: {
+          title: "動態暖身", duration: "8 分鐘", intensity: "輕鬆",
+          description: "用輕鬆的動作喚醒肌肉與關節，讓身體平順進入跑步狀態。",
+          items: ["快走或慢跑 3 分鐘", "腿部前後擺動，每側 10 次", "高抬膝與臀踢腿，各 30 秒"],
+          note: "動作保持流暢，不需要追求幅度；身體微微暖起來就好。"
+        },
+        check: {
+          title: "狀態檢查", duration: "1 分鐘", intensity: "依感受調整",
+          description: "暖身後重新評估身體感受。狀態良好可選輕快間歇，疲累時改為慢跑。",
+          items: ["呼吸是否平穩、身體是否舒適？", "感覺良好：走上方的輕快間歇路線", "想放鬆或有點疲累：走下方的慢跑路線"],
+          note: "兩條路線都能完成今天的訓練；選擇適合當下自己的節奏。"
+        },
+        interval: {
+          title: "輕快間歇", duration: "20 分鐘", intensity: "輕至中強度",
+          description: "以舒服、可控制的速度短暫加快，再放慢恢復，練習穩定節奏。",
+          items: ["慢跑熱身 4 分鐘", "輕快跑 1 分鐘、慢跑 2 分鐘，重複 4 次", "以輕鬆慢跑收尾 4 分鐘"],
+          note: "加速時仍應能說出短句；覺得吃力就放慢，或轉為全程輕鬆跑。"
+        },
+        easy: {
+          title: "輕鬆慢跑", duration: "20 分鐘", intensity: "輕鬆對話配速",
+          description: "用可以自在交談的速度持續慢跑，今天以舒服完成為目標。",
+          items: ["前 5 分鐘刻意放慢速度", "以平穩、自然的呼吸持續跑步", "狀態需要時穿插步行休息"],
+          note: "慢跑不是比速度，能放鬆地持續移動就是很好的訓練。"
+        },
+        cooldown: {
+          title: "緩和伸展", duration: "5 分鐘", intensity: "放鬆",
+          description: "逐漸放慢步伐，讓心跳回穩，再溫和伸展跑步時使用到的肌群。",
+          items: ["慢走 2 分鐘，讓呼吸平穩", "小腿與大腿前側各伸展 20 秒", "臀部與髖屈肌各伸展 20 秒"],
+          note: "伸展到微微拉緊即可，不要彈震或勉強拉到疼痛。"
+        },
+        hydrate: {
+          title: "補水恢復", duration: "5 分鐘", intensity: "恢復",
+          description: "補充水分、整理裝備，給身體一點時間從訓練中恢復。",
+          items: ["分次小口補充飲用水", "擦乾汗水並換上乾爽衣物", "感受呼吸與心跳是否逐漸平穩"],
+          note: "天氣炎熱或流汗較多時，記得在接下來一段時間持續補水。"
+        },
+        log: {
+          title: "完成記錄", duration: "4 分鐘", intensity: "回顧",
+          description: "簡單記下今天的訓練感受，讓下一次的安排更貼近你的狀態。",
+          items: ["記錄跑步時間或大約距離", "為訓練感受打分（輕鬆／剛好／吃力）", "寫下一件今天做得不錯的事"],
+          note: "持續記錄比單次的速度更重要，完成訓練就是值得肯定的進步。"
+        }
+      };
+
+      const nodeButtons = Array.from(document.querySelectorAll(".node[data-node]"));
+      const completed = new Set(["start"]);
+      const detailTitle = document.getElementById("detail-title");
+      const detailDescription = document.getElementById("detail-description");
+      const detailMeta = document.getElementById("detail-meta");
+      const detailList = document.getElementById("detail-list");
+      const detailNote = document.getElementById("detail-note");
+      const tooltip = document.getElementById("node-tooltip");
+      const tooltipTitle = document.getElementById("tooltip-title");
+      const tooltipDescription = document.getElementById("tooltip-description");
+      const tooltipMeta = document.getElementById("tooltip-meta");
+      const stepCount = document.getElementById("step-count");
+      const completeButton = document.getElementById("complete-button");
+      const progressLabel = document.getElementById("progress-label");
+      const progressFill = document.getElementById("progress-fill");
+      const progressBar = document.querySelector('[role="progressbar"]');
+      let selectedId = "warmup";
+      let detailId = "warmup";
+      let previewId = null;
+
+      function getNodeId(button) {
+        return button.dataset.node;
+      }
+
+      function renderTooltip() {
+        if (!previewId) {
+          tooltip.classList.remove("is-visible");
+          tooltip.setAttribute("aria-hidden", "true");
+          return;
+        }
+
+        const step = steps[previewId];
+        const button = nodeButtons.find(item => getNodeId(item) === previewId);
+        if (!step || !button) return;
+
+        tooltipTitle.textContent = step.title;
+        tooltipDescription.textContent = step.description;
+        tooltipMeta.textContent = `${step.duration} · ${step.intensity}`;
+        tooltip.classList.add("is-visible");
+        tooltip.setAttribute("aria-hidden", "false");
+
+        const diagramRect = document.getElementById("diagram").getBoundingClientRect();
+        const nodeRect = button.getBoundingClientRect();
+        const tooltipWidth = tooltip.getBoundingClientRect().width;
+        let left = nodeRect.right - diagramRect.left + 12;
+        if (left + tooltipWidth > diagramRect.width - 8) {
+          left = nodeRect.left - diagramRect.left - tooltipWidth - 12;
+        }
+        left = Math.max(12, Math.min(left, diagramRect.width - tooltipWidth - 12));
+
+        const top = nodeRect.top - diagramRect.top + (nodeRect.height - tooltip.offsetHeight) / 2;
+        const clampedTop = Math.max(12, Math.min(top, diagramRect.height - tooltip.offsetHeight - 12));
+        tooltip.style.left = `${left}px`;
+        tooltip.style.top = `${clampedTop}px`;
+      }
+
+      function render() {
+        const activeId = previewId || detailId;
+        const step = steps[activeId];
+        if (!step) return;
+        renderTooltip();
+
+        detailTitle.textContent = step.title;
+        detailDescription.textContent = step.description;
+        detailNote.textContent = step.note;
+        stepCount.textContent = `${String(nodeButtons.findIndex(button => getNodeId(button) === activeId) + 1).padStart(2, "0")} / ${String(nodeButtons.length).padStart(2, "0")}`;
+
+        detailMeta.replaceChildren();
+        [step.duration, step.intensity].forEach(value => {
+          const chip = document.createElement("span");
+          chip.className = "meta-chip";
+          chip.textContent = value;
+          detailMeta.append(chip);
+        });
+
+        detailList.replaceChildren();
+        step.items.forEach(text => {
+          const item = document.createElement("li");
+          item.textContent = text;
+          detailList.append(item);
+        });
+
+        const isDone = completed.has(activeId);
+        completeButton.textContent = isDone ? "已完成・取消標記" : "標記此步驟完成";
+        completeButton.classList.toggle("is-done", isDone);
+        completeButton.setAttribute("aria-pressed", String(isDone));
+
+        nodeButtons.forEach(button => {
+          const id = getNodeId(button);
+          const done = completed.has(id);
+          button.classList.toggle("is-selected", id === selectedId);
+          button.classList.toggle("is-preview", id === activeId && id !== selectedId);
+          button.classList.toggle("is-done", done);
+          const status = button.querySelector(".node-status");
+          if (status) status.textContent = done ? "完成" : "";
+        });
+
+        const count = completed.size;
+        progressLabel.textContent = `${count} / ${nodeButtons.length} 完成`;
+        progressFill.style.width = `${count / nodeButtons.length * 100}%`;
+        progressBar.setAttribute("aria-valuenow", String(count));
+      }
+
+      nodeButtons.forEach(button => {
+        const id = getNodeId(button);
+        button.addEventListener("pointerenter", () => { previewId = id; detailId = id; render(); });
+        button.addEventListener("pointerleave", () => {
+          if (previewId === id) { previewId = null; render(); }
+        });
+        button.addEventListener("focus", () => { previewId = id; detailId = id; render(); });
+        button.addEventListener("blur", () => {
+          if (previewId === id) { previewId = null; render(); }
+        });
+        button.addEventListener("click", () => {
+          selectedId = id;
+          detailId = id;
+          previewId = id;
+          render();
+        });
+      });
+
+      completeButton.addEventListener("click", () => {
+        if (completed.has(detailId)) completed.delete(detailId);
+        else completed.add(detailId);
+        render();
+      });
+
+      window.addEventListener("resize", renderTooltip);
+      render();
+    })();
+  </script>
+</body>
+</html>
